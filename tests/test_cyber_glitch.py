@@ -35,12 +35,16 @@ class CyberGlitchIconsTest(unittest.TestCase):
             stock.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>')
             (desk / "custom.desktop").write_text(f"[Desktop Entry]\nName=Custom\nIcon={stock}\n")
             count = apps.generate_app_icons("terminal", palette.NYX_DARK, out, dirs=[desk])
-            self.assertEqual(count, 2)
+            self.assertEqual(count, 4)
             caido_svg = (out / "caido-desktop.svg").read_text()
             custom_svg = (out / "custom-tool.svg").read_text()
             ET.fromstring(caido_svg)
             ET.fromstring(custom_svg)
-            self.assertIn("data:image/svg+xml;base64,", custom_svg)
+            ET.fromstring((out / "dock-apps.svg").read_text())
+            ET.fromstring((out / "dock-security.svg").read_text())
+            self.assertTrue(
+                "data:image/png;base64," in custom_svg or "data:image/svg+xml;base64," in custom_svg
+            )
 
     def test_build_creates_all_four_themes(self):
         with tempfile.TemporaryDirectory() as td:

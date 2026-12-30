@@ -7,6 +7,8 @@ active Cyber-Glitch look's plate so it matches the desktop automatically.
 import base64
 import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 from . import looks
@@ -97,6 +99,36 @@ CURATED = {
         '<rect x="3" y="5" width="18" height="14" rx="1.5" fill="none" stroke="{C1}" stroke-width="1.6"/>'
         '<polygon points="10,8.5 16.5,12 10,15.5" fill="{C2}"/>'
     ),
+    "agent": (
+        '<path d="M12 3.5l2.2 5.3 5.3 2.2-5.3 2.2L12 18.5l-2.2-5.3L4.5 11l5.3-2.2L12 3.5z" fill="none" stroke="{C1}" stroke-width="1.6" stroke-linejoin="round"/>'
+        '<circle cx="18.2" cy="18.2" r="1.8" fill="{C2}"/>'
+        '<circle cx="5.8" cy="5.8" r="1.3" fill="{C2}"/>'
+    ),
+    "write": (
+        '<path d="M6 3.5h8.5L19 8v12.5H6V3.5z" fill="none" stroke="{C1}" stroke-width="1.6" stroke-linejoin="round"/>'
+        '<path d="M14.5 3.5V8H19" fill="none" stroke="{C1}" stroke-width="1.4" stroke-linejoin="round"/>'
+        '<path d="M9 12.5h7M9 16h5" fill="none" stroke="{C2}" stroke-width="1.6" stroke-linecap="round"/>'
+    ),
+    "gamepad": (
+        '<rect x="3" y="7" width="18" height="10" rx="3.2" fill="none" stroke="{C1}" stroke-width="1.6"/>'
+        '<path d="M8 10v4M6 12h4" fill="none" stroke="{C2}" stroke-width="1.6" stroke-linecap="round"/>'
+        '<circle cx="15.2" cy="11.2" r="1" fill="{C2}"/><circle cx="17.5" cy="12.8" r="1" fill="{C2}"/>'
+    ),
+    "pulse": (
+        '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5" fill="none" stroke="{C1}" stroke-width="1.6"/>'
+        '<path d="M5.5 12.5h3l2-4.5 2.5 8 2-3.5h3.5" fill="none" stroke="{C2}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
+    ),
+    "grid": (
+        '<rect x="4" y="4" width="4" height="4" rx="0.6" fill="{C1}"/>'
+        '<rect x="10" y="4" width="4" height="4" rx="0.6" fill="{C2}"/>'
+        '<rect x="16" y="4" width="4" height="4" rx="0.6" fill="{C1}"/>'
+        '<rect x="4" y="10" width="4" height="4" rx="0.6" fill="{C2}"/>'
+        '<rect x="10" y="10" width="4" height="4" rx="0.6" fill="{C1}"/>'
+        '<rect x="16" y="10" width="4" height="4" rx="0.6" fill="{C2}"/>'
+        '<rect x="4" y="16" width="4" height="4" rx="0.6" fill="{C1}"/>'
+        '<rect x="10" y="16" width="4" height="4" rx="0.6" fill="{C2}"/>'
+        '<rect x="16" y="16" width="4" height="4" rx="0.6" fill="{C1}"/>'
+    ),
 }
 
 APP_GLYPH_MAP = {
@@ -148,6 +180,21 @@ APP_GLYPH_MAP = {
     "vlc": "media",
     "mpv": "media",
     "nordvpn": "shield",
+    "omarchy-agent": "agent",
+    "omarchy-agent-codex": "agent",
+    "antigravity": "agent",
+    "claude-desktop": "agent",
+    "openai-codex-desktop": "agent",
+    "grok-bot": "agent",
+    "omawrite": "write",
+    "obsidian": "write",
+    "cliamp": "music",
+    "omarchy-game-vibes": "gamepad",
+    "activity-monitor": "pulse",
+    "btop": "pulse",
+    "tailscale": "network",
+    "dock-apps": "grid",
+    "dock-security": "shield",
 }
 
 
@@ -216,6 +263,14 @@ def resolve_stock_icon(name):
 
 def data_uri(path):
     ext = path.suffix.lower()
+    if ext == ".svg" and shutil.which("rsvg-convert"):
+        r = subprocess.run(
+            ["rsvg-convert", "-w", "96", "-h", "96", "--keep-aspect-ratio", str(path)],
+            capture_output=True,
+        )
+        if r.returncode == 0 and r.stdout:
+            b64 = base64.b64encode(r.stdout).decode("ascii")
+            return f"data:image/png;base64,{b64}"
     mime = "image/svg+xml" if ext == ".svg" else "image/png"
     raw = path.read_bytes()
     b64 = base64.b64encode(raw).decode("ascii")
@@ -256,6 +311,14 @@ def generate_app_icons(look, palette, out_dir, dirs=None):
         rendered = render_app_icon(look, palette, stem, stock_path=stock, uid=f"app-{idx}")
         if rendered:
             target = out_dir / f"{stem}.svg"
+            tmp = target.with_name(target.name + ".tmp")
+            tmp.write_text(rendered)
+            tmp.replace(target)
+            count += 1
+    for special in ("dock-apps", "dock-security"):
+        rendered = render_app_icon(look, palette, special, uid=f"special-{special}")
+        if rendered:
+            target = out_dir / f"{special}.svg"
             tmp = target.with_name(target.name + ".tmp")
             tmp.write_text(rendered)
             tmp.replace(target)
