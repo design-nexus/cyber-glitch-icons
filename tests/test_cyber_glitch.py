@@ -3,7 +3,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from cyber_glitch import apps, build, looks, palette
+from cyber_glitch import apps, build, cli, looks, palette
 
 
 class CyberGlitchIconsTest(unittest.TestCase):
@@ -61,6 +61,15 @@ class CyberGlitchIconsTest(unittest.TestCase):
                     svg_text = (out / name).read_text()
                     root = ET.fromstring(svg_text)
                     self.assertEqual(root.attrib["viewBox"], "0 0 64 64")
+
+    def test_manifest_matches_themes(self):
+        m = cli.manifest_dict()
+        self.assertEqual(m["id"], "Cyber-Glitch")
+        self.assertTrue(m["manages_dock"])
+        self.assertEqual([lk["id"] for lk in m["looks"]], list(build.THEMES.keys()))
+        self.assertEqual([lk["dir"] for lk in m["looks"]], [d for d, _ in build.THEMES.values()])
+        self.assertIn("downloads", m["dock_icons"])
+        self.assertIn("dock_apps", m["dock_icons"])
 
     def test_build_creates_all_themes(self):
         with tempfile.TemporaryDirectory() as td:

@@ -22,6 +22,18 @@ THEMES = {
     "stencil": ("Cyber-Glitch-Stencil", "Cyber Glitch Stencil"),
     "cad": ("Cyber-Glitch-CAD", "Cyber Glitch CAD"),
 }
+LOOK_LABELS = {
+    "terminal": "Terminal",
+    "hud": "Sharp HUD",
+    "wire": "Neon Wire",
+    "glass": "Glass Prism",
+    "blueprint": "Naked Blueprint",
+    "reticle": "Tactical Reticle",
+    "pcb": "PCB Silkscreen",
+    "scope": "Oscilloscope",
+    "stencil": "Chassis Stencil",
+    "cad": "Wire-CAD",
+}
 SYMBOLIC_LOOK = "terminal"
 FIXED = [16, 22, 24, 32, 48]
 CONTEXTS = {"places": "Places", "mimetypes": "MimeTypes", "devices": "Devices", "status": "Status", "apps": "Applications"}

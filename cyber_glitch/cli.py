@@ -20,6 +20,7 @@ OMARCHY_ICONS_REV = STATE / "omarchy/current/icons.revision"
 OMARCHY_MANIFEST = STATE / "omarchy/current/.cyber-glitch-icons.manifest"
 QTENGINE_CONFIG = CONFIG / "qtengine/config.json"
 SETTINGS_FILE = CONFIG / "cyber-glitch-icons" / "settings.json"
+MANIFEST_FILE = DATA / "nyx-icon-sets" / "cyber-glitch-icons.json"
 HOOK_FILE = CONFIG / "omarchy/hooks/theme-set.d/50-cyber-glitch-icons"
 HOOK_MARK = "# Installed by cyber-glitch-icons follow on"
 GSCHEMA = "org.gnome.desktop.interface"
@@ -35,6 +36,34 @@ def settings():
         return json.loads(SETTINGS_FILE.read_text())
     except (OSError, ValueError):
         return {}
+
+
+def manifest_dict():
+    return {
+        "id": "Cyber-Glitch",
+        "command": "cyber-glitch-icons",
+        "config": "cyber-glitch-icons",
+        "manages_dock": True,
+        "about": "Cyber-Glitch icons with automatic app icon generation and switchable wireframe looks.",
+        "dock_icons": {
+            "downloads": "scalable/places/folder-download.svg",
+            "trash_empty": "scalable/places/user-trash.svg",
+            "trash_full": "scalable/places/user-trash-full.svg",
+            "dock_apps": "scalable/apps/dock-apps.svg",
+            "dock_security": "scalable/apps/dock-security.svg",
+        },
+        "looks": [
+            {"id": look_id, "label": build.LOOK_LABELS.get(look_id, look_id.title()), "dir": theme_dir}
+            for look_id, (theme_dir, _) in build.THEMES.items()
+        ],
+    }
+
+
+def write_manifest():
+    MANIFEST_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = MANIFEST_FILE.with_name(MANIFEST_FILE.name + ".tmp")
+    tmp.write_text(json.dumps(manifest_dict(), indent=2) + "\n")
+    tmp.replace(MANIFEST_FILE)
 
 
 def save_settings(data):
@@ -252,6 +281,7 @@ def main(argv=None):
     if args.cmd == "install":
         p = resolve_palette(args.palette)
         counts = build.build(p, ICONS)
+        write_manifest()
         use_look(args.look)
         follow(True, exe)
         folders()
@@ -260,6 +290,7 @@ def main(argv=None):
     elif args.cmd == "refresh":
         p = resolve_palette(args.palette)
         counts = build.build(p, ICONS)
+        write_manifest()
         active_look = settings().get("look")
         if active_look in build.THEMES:
             set_icon_theme(build.theme_dir(active_look))
@@ -290,6 +321,7 @@ def main(argv=None):
             p = resolve_palette()
             if not (ICONS / build.theme_dir(args.name)).is_dir():
                 build.build_look(args.name, p, ICONS)
+            write_manifest()
             use_look(args.name)
             follow(True, exe)
     elif args.cmd == "folders":
@@ -326,6 +358,8 @@ def main(argv=None):
             set_icon_theme(prev)
         if SETTINGS_FILE.is_file():
             SETTINGS_FILE.unlink()
+        if MANIFEST_FILE.is_file():
+            MANIFEST_FILE.unlink()
         print("Removed cyber-glitch-icons")
     else:
         parser.print_help()
