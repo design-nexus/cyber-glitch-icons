@@ -22,6 +22,12 @@ CURATED = {
         '<path d="M7 9l3.5 3L7 15" fill="none" stroke="{C2}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
         '<path d="M12.5 15H17" fill="none" stroke="{C1}" stroke-width="1.8" stroke-linecap="round"/>'
     ),
+    "tern": (
+        '<rect x="3" y="4" width="18" height="16" rx="1.5" fill="none" stroke="{C1}" stroke-width="1.6"/>'
+        '<path d="M12 4v16M12 12h9" fill="none" stroke="{C2}" stroke-width="1.5"/>'
+        '<path d="M6.2 9.5l2.3 2-2.3 2" fill="none" stroke="{C2}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
+        '<path d="M14.5 16h3.5" fill="none" stroke="{C1}" stroke-width="1.6" stroke-linecap="round"/>'
+    ),
     "browser": (
         '<circle cx="12" cy="12" r="8" fill="none" stroke="{C1}" stroke-width="1.6"/>'
         '<ellipse cx="12" cy="12" rx="3.6" ry="8" fill="none" stroke="{C2}" stroke-width="1.4"/>'
@@ -132,8 +138,8 @@ CURATED = {
 }
 
 APP_GLYPH_MAP = {
-    "so.stencil.tern": "terminal",
-    "tern": "terminal",
+    "so.stencil.tern": "tern",
+    "tern": "tern",
     "omarchy-terminal": "terminal",
     "foot": "terminal",
     "alacritty": "terminal",
