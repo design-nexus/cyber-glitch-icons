@@ -250,8 +250,8 @@ def main(argv=None):
             data.pop("look", None)
             save_settings(data)
             follow(False, exe)
-            if prev:
-                set_icon_theme(prev)
+            target = prev if (prev and not owns(prev)) else "Adwaita"
+            set_icon_theme(target)
         else:
             p = resolve_palette()
             if not (ICONS / build.theme_dir(args.name)).is_dir():
