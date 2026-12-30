@@ -71,6 +71,10 @@ class CyberGlitchIconsTest(unittest.TestCase):
         self.assertIn("downloads", m["dock_icons"])
         self.assertIn("dock_apps", m["dock_icons"])
 
+    def test_third_party_apps_use_real_logos(self):
+        for app in ("firefox", "chromium", "vscode", "zed", "nvim", "claude-desktop", "antigravity", "obsidian", "wireshark", "tailscale"):
+            self.assertNotIn(app, apps.APP_GLYPH_MAP)
+
     def test_build_creates_all_themes(self):
         with tempfile.TemporaryDirectory() as td:
             out = Path(td)

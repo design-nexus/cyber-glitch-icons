@@ -5,6 +5,7 @@ glyphs; any newly installed app has its stock SVG/PNG icon embedded cleanly insi
 active Cyber-Glitch look's plate so it matches the desktop automatically.
 """
 import base64
+import colorsys
 import os
 import re
 import shutil
@@ -14,6 +15,8 @@ from pathlib import Path
 from . import looks, wire_glyphs
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9._+-]+$")
+_GTK_THEME = None
+_GTK_TRIED = False
 
 # Curated 24x24 dual-tone vector glyphs: {C1} primary, {C2} secondary, {BG} bg
 CURATED = {
@@ -141,24 +144,10 @@ APP_GLYPH_MAP = {
     "so.stencil.tern": "tern",
     "tern": "tern",
     "omarchy-terminal": "terminal",
-    "foot": "terminal",
-    "alacritty": "terminal",
-    "kitty": "terminal",
-    "com.mitchellh.ghostty": "terminal",
-    "ghostty": "terminal",
-    "org.wezfurlong.wezterm": "terminal",
-    "firefox": "browser",
-    "chromium": "browser",
-    "google-chrome": "browser",
-    "brave-browser": "browser",
-    "brave": "browser",
     "omarchy-browser": "browser",
     "caido": "caido",
     "caido-desktop": "caido",
     "ghidra": "ghidra",
-    "burpsuite": "shield",
-    "wireshark": "network",
-    "org.wireshark.wireshark": "network",
     "sealwax": "mail",
     "io.github.pixdevsapps.sealwax": "mail",
     "omacal": "calendar",
@@ -169,36 +158,11 @@ APP_GLYPH_MAP = {
     "io.github.design_nexus.nyx.glimpse": "search",
     "nyx-clipboard": "clipboard",
     "io.github.design_nexus.nyx.clipboard": "clipboard",
-    "code": "code",
-    "visual-studio-code": "code",
-    "vscode": "code",
-    "zed": "code",
-    "dev.zed.zed": "code",
-    "cursor": "code",
-    "neovim": "code",
-    "nvim": "code",
     "folio": "folder",
-    "nautilus": "folder",
-    "org.gnome.nautilus": "folder",
-    "thunar": "folder",
-    "discord": "chat",
-    "spotify": "music",
-    "vlc": "media",
-    "mpv": "media",
-    "nordvpn": "shield",
     "omarchy-agent": "agent",
-    "omarchy-agent-codex": "agent",
-    "antigravity": "agent",
-    "claude-desktop": "agent",
-    "openai-codex-desktop": "agent",
-    "grok-bot": "agent",
     "omawrite": "write",
-    "obsidian": "write",
     "cliamp": "music",
     "omarchy-game-vibes": "gamepad",
-    "activity-monitor": "pulse",
-    "btop": "pulse",
-    "tailscale": "network",
     "dock-apps": "grid",
     "dock-security": "shield",
 }
@@ -217,8 +181,80 @@ def desktop_dirs():
 def icon_search_roots():
     home = Path.home()
     data = Path(os.environ.get("XDG_DATA_HOME", home / ".local/share"))
-    roots = [data / "icons/hicolor", home / ".icons/hicolor", Path("/usr/share/icons/hicolor")]
+    roots = [
+        data / "icons/hicolor",
+        home / ".icons/hicolor",
+        data / "flatpak/exports/share/icons/hicolor",
+        Path("/var/lib/flatpak/exports/share/icons/hicolor"),
+        Path("/usr/share/icons/hicolor"),
+        Path("/usr/share/icons/Adwaita"),
+        Path("/usr/share/icons/breeze"),
+    ]
     return [r for r in roots if r.is_dir()]
+
+
+def _gtk_lookup_icon(name):
+    global _GTK_THEME, _GTK_TRIED
+    if not _GTK_TRIED:
+        _GTK_TRIED = True
+        try:
+            os.environ.setdefault("NO_AT_BRIDGE", "1")
+            import gi
+
+            gi.require_version("Gtk", "3.0")
+            from gi.repository import Gtk
+
+            theme = Gtk.IconTheme.new()
+            theme.set_custom_theme("hicolor")
+            _GTK_THEME = theme
+        except Exception:
+            _GTK_THEME = None
+    if _GTK_THEME is None:
+        return None
+    try:
+        info = _GTK_THEME.lookup_icon(name, 128, 0)
+        if info and info.get_filename():
+            cand = Path(info.get_filename())
+            # Never recursively pull our own generated themes or Umbra/Vellum.
+            low = str(cand).lower()
+            if cand.is_file() and not any(t in low for t in ("cyber-glitch", "/umbra", "/vellum")):
+                return cand
+    except Exception:
+        return None
+    return None
+
+
+def _pixbuf_to_png_uri_and_hue(path):
+    try:
+        os.environ.setdefault("NO_AT_BRIDGE", "1")
+        import gi
+
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf
+
+        image = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 128, 128, True)
+        pixels, channels, stride = image.get_pixels(), image.get_n_channels(), image.get_rowstride()
+        accents = []
+        for y in range(0, image.get_height(), 3):
+            for x in range(0, image.get_width(), 3):
+                i = y * stride + x * channels
+                if channels == 4 and pixels[i + 3] < 160:
+                    continue
+                rgb = (pixels[i] / 255.0, pixels[i + 1] / 255.0, pixels[i + 2] / 255.0)
+                h, s, v = colorsys.rgb_to_hsv(*rgb)
+                if s > 0.25 and v > 0.30:
+                    accents.append((s * v, h))
+        hue_hex = None
+        if accents:
+            hue = sorted(accents)[len(accents) // 2][1]
+            hue_hex = "#" + "".join(f"{round(c * 255):02x}" for c in colorsys.hsv_to_rgb(hue, 0.65, 0.85))
+        ok, png = image.save_to_bufferv("png", [], [])
+        if ok and png:
+            b64 = base64.b64encode(png).decode("ascii")
+            return f"data:image/png;base64,{b64}", hue_hex
+    except Exception:
+        pass
+    return None, None
 
 
 def parse_desktop_icon(path):
@@ -249,22 +285,33 @@ def parse_desktop_icon(path):
 
 def resolve_stock_icon(name):
     p = Path(name)
-    if p.is_absolute() and p.is_file() and p.suffix.lower() in (".svg", ".png"):
+    if p.is_absolute() and p.is_file() and p.suffix.lower() in (".svg", ".png", ".xpm"):
         return p
+    gtk_hit = _gtk_lookup_icon(name)
+    if gtk_hit is not None:
+        return gtk_hit
     for root in icon_search_roots():
-        svg_path = root / "scalable/apps" / f"{name}.svg"
-        if svg_path.is_file():
-            return svg_path
+        for sub in ("scalable/apps", "scalable/places", "scalable/categories"):
+            svg_path = root / sub / f"{name}.svg"
+            if svg_path.is_file() and not svg_path.is_symlink():
+                return svg_path
         for sz in ("512x512", "256x256", "128x128", "64x64", "48x48"):
             png_path = root / sz / "apps" / f"{name}.png"
             if png_path.is_file():
                 return png_path
     for pix in (Path("/usr/share/pixmaps"),):
-        for ext in (".svg", ".png"):
+        for ext in (".svg", ".png", ".xpm"):
             cand = pix / f"{name}{ext}"
             if cand.is_file():
                 return cand
     return None
+
+
+def data_uri_and_hue(path):
+    uri, hue = _pixbuf_to_png_uri_and_hue(path)
+    if uri:
+        return uri, hue
+    return data_uri(path), None
 
 
 def data_uri(path):
@@ -304,7 +351,8 @@ def render_app_icon(look, palette, icon_name, stock_path=None, uid="app"):
     if glyph_key and glyph_key in CURATED:
         return looks.render_app_plate(look, palette, inner_svg=CURATED[glyph_key], uid=uid)
     if stock_path and stock_path.is_file():
-        return looks.render_app_plate(look, palette, embedded_href=data_uri(stock_path), uid=uid)
+        uri, hue = data_uri_and_hue(stock_path)
+        return looks.render_app_plate(look, palette, color=hue or palette["accent"], embedded_href=uri, uid=uid)
     return None
 
 
