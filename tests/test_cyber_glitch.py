@@ -46,6 +46,22 @@ class CyberGlitchIconsTest(unittest.TestCase):
                 "data:image/png;base64," in custom_svg or "data:image/svg+xml;base64," in custom_svg
             )
 
+    def test_wireframe_looks_use_64x64_sharp_glyphs(self):
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            desk = d / "apps"
+            desk.mkdir()
+            (desk / "term.desktop").write_text("[Desktop Entry]\nName=Term\nIcon=omarchy-terminal\n")
+            (desk / "settings.desktop").write_text("[Desktop Entry]\nName=Settings\nIcon=nyx-settings\n")
+            for look in ("blueprint", "reticle", "pcb", "scope", "stencil", "cad"):
+                out = d / f"out-{look}"
+                count = apps.generate_app_icons(look, palette.NYX_DARK, out, dirs=[desk])
+                self.assertEqual(count, 4)
+                for name in ("omarchy-terminal.svg", "nyx-settings.svg", "dock-apps.svg", "dock-security.svg"):
+                    svg_text = (out / name).read_text()
+                    root = ET.fromstring(svg_text)
+                    self.assertEqual(root.attrib["viewBox"], "0 0 64 64")
+
     def test_build_creates_all_themes(self):
         with tempfile.TemporaryDirectory() as td:
             out = Path(td)

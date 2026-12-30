@@ -11,7 +11,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import looks
+from . import looks, wire_glyphs
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9._+-]+$")
 
@@ -299,6 +299,8 @@ def discover_app_icons(dirs=None):
 def render_app_icon(look, palette, icon_name, stock_path=None, uid="app"):
     key = icon_name.lower()
     glyph_key = APP_GLYPH_MAP.get(key)
+    if glyph_key and look in wire_glyphs.WIRE_LOOKS and glyph_key in wire_glyphs.WIRE_GLYPHS:
+        return looks.render_wireframe_app(look, palette, wire_glyphs.WIRE_GLYPHS[glyph_key], uid=uid)
     if glyph_key and glyph_key in CURATED:
         return looks.render_app_plate(look, palette, inner_svg=CURATED[glyph_key], uid=uid)
     if stock_path and stock_path.is_file():

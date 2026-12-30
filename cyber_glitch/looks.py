@@ -205,6 +205,127 @@ def _app_scale_and_pad(look):
     return 2.85, 22
 
 
+def render_wireframe_app(look, palette, g, uid="w"):
+    """Render an app icon using the exact sharp 64x64 wireframe glyphs from nyxos-icon-mockups-v2.html.
+
+    Uses pure Python hex colors (no CSS color-mix or feGaussianBlur) so Qt QSvgRenderer
+    renders every look crisply at 32px-64px.
+    """
+    bg = palette["bg"]
+    text = palette["text"]
+    accent = palette["accent"]
+    sec = _secondary(palette)
+    light = palette["light"]
+    muted = mix(bg, text, 0.45)
+    wire_grey = mix(bg, text, 0.48)
+    base = 'fill="none" stroke-linecap="square" stroke-linejoin="miter"'
+
+    s_part = g.get("s", "")
+    p_part = g.get("p", "")
+    f_part = g.get("f", "")
+    a_part = g.get("a", "")
+    nodes = g.get("n", ())
+
+    if look == "blueprint":
+        plane = f'<g fill="{accent}" fill-opacity="0.14" stroke="none">{s_part}</g>' if s_part else ""
+        body = (
+            f'<g stroke="{muted}" stroke-width="1.1" opacity="0.48" {base}>'
+            f'<path d="M2,6 L2,2 L6,2 M58,2 L62,2 L62,6 M2,58 L2,62 L6,62 M58,62 L62,62 L62,58" />'
+            f'<line x1="32" y1="1" x2="32" y2="4" /><line x1="32" y1="60" x2="32" y2="63" />'
+            f'</g>'
+            f'<g transform="translate(32 32) scale(1.06) translate(-32 -32)">'
+            f'{plane}'
+            f'<g stroke="{accent}" stroke-width="1.75" {base}>{p_part}</g>'
+            f'<g stroke="{text}" stroke-width="1.25" opacity="0.82" {base}>{f_part}</g>'
+            f'<g stroke="{sec}" stroke-width="1.85" {base}>{a_part}</g>'
+            f'</g>'
+        )
+    elif look == "reticle":
+        body = (
+            f'<g stroke="{accent}" stroke-width="1.35" opacity="0.78" {base}>'
+            f'<polyline points="2,10 2,2 10,2" />'
+            f'<polyline points="54,2 62,2 62,10" />'
+            f'<polyline points="2,54 2,62 10,62" />'
+            f'<polyline points="54,62 62,62 62,54" />'
+            f'</g>'
+            f'<circle cx="59" cy="5" r="1.2" fill="{sec}" />'
+            f'<g transform="translate(32 32) scale(0.98) translate(-32 -32)">'
+            f'<g stroke="{wire_grey}" stroke-width="1.75" {base}>{p_part}</g>'
+            f'<g stroke="{muted}" stroke-width="1.25" {base}>{f_part}</g>'
+            f'<g stroke="{sec}" stroke-width="1.85" {base}>{a_part}</g>'
+            f'</g>'
+        )
+    elif look == "pcb":
+        panel_bg = mix(bg, accent, 0.08) if light else mix(bg, "#000000", 0.30)
+        pads = "".join(
+            f'<circle cx="{x}" cy="{y}" r="2.2" fill="{bg}" stroke="{accent}" stroke-width="1.3" />'
+            for x, y in nodes
+        )
+        body = (
+            f'<polygon points="12,3 52,3 61,12 61,52 52,61 12,61 3,52 3,12" '
+            f'fill="{panel_bg}" stroke="{accent}" stroke-width="1.1" stroke-opacity="0.55" />'
+            f'<g stroke="{muted}" stroke-width="0.75" opacity="0.25">'
+            f'<line x1="3" y1="32" x2="61" y2="32" /><line x1="32" y1="3" x2="32" y2="61" />'
+            f'</g>'
+            f'<g transform="translate(32 32) scale(0.88) translate(-32 -32)">'
+            f'<g stroke="{accent}" stroke-width="1.75" {base}>{p_part}</g>'
+            f'<g stroke="{text}" stroke-width="1.35" opacity="0.88" {base}>{f_part}</g>'
+            f'<g stroke="{sec}" stroke-width="1.85" {base}>{a_part}</g>'
+            f'{pads}'
+            f'</g>'
+        )
+    elif look == "scope":
+        screen_bg = mix(bg, text, 0.10) if light else "#04070b"
+        body = (
+            f'<polygon points="9,4 55,4 60,9 60,55 55,60 9,60 4,55 4,9" '
+            f'fill="{screen_bg}" stroke="{accent}" stroke-width="1.2" stroke-opacity="0.58" />'
+            f'<g stroke="{accent}" stroke-width="0.65" opacity="0.20">'
+            f'<line x1="4" y1="20" x2="60" y2="20" /><line x1="4" y1="32" x2="60" y2="32" /><line x1="4" y1="44" x2="60" y2="44" />'
+            f'<line x1="20" y1="4" x2="20" y2="60" /><line x1="32" y1="4" x2="32" y2="60" /><line x1="44" y1="4" x2="44" y2="60" />'
+            f'</g>'
+            f'<g transform="translate(32 32) scale(0.90) translate(-32 -32)">'
+            f'<g opacity="0.34" {base}>'
+            f'<g stroke="{accent}" stroke-width="3.0">{p_part}</g>'
+            f'<g stroke="{accent}" stroke-width="2.4">{f_part}</g>'
+            f'<g stroke="{sec}" stroke-width="3.2">{a_part}</g>'
+            f'</g>'
+            f'<g stroke="{accent}" stroke-width="1.5" {base}>{p_part}</g>'
+            f'<g stroke="{accent}" stroke-width="1.15" opacity="0.72" {base}>{f_part}</g>'
+            f'<g stroke="{sec}" stroke-width="1.65" {base}>{a_part}</g>'
+            f'</g>'
+        )
+    elif look == "stencil":
+        dashed_p = re.sub(r'<(path|rect|circle|ellipse|polygon|polyline|line)\s', r'<\1 stroke-dasharray="14 2.6" ', p_part)
+        body = (
+            f'<g stroke="{muted}" stroke-width="1.25" opacity="0.65" {base}>'
+            f'<line x1="5" y1="4" x2="49" y2="4" />'
+            f'<line x1="54" y1="4" x2="59" y2="4" stroke="{sec}" />'
+            f'<line x1="5" y1="60" x2="59" y2="60" />'
+            f'</g>'
+            f'<g transform="translate(32 32) scale(0.95) translate(-32 -32)">'
+            f'<g stroke="{wire_grey}" stroke-width="1.85" {base}>{dashed_p}</g>'
+            f'<g stroke="{accent}" stroke-width="1.35" {base}>{f_part}</g>'
+            f'<g stroke="{sec}" stroke-width="2.0" {base}>{a_part}</g>'
+            f'</g>'
+        )
+    else:  # cad
+        body = (
+            f'<g transform="translate(32 32) scale(1.02) translate(-32 -32)">'
+            f'<g transform="translate(2.8 2.8)" opacity="0.52">'
+            f'<g stroke="{sec}" stroke-width="1.15" {base}>{p_part}{f_part}</g>'
+            f'</g>'
+            f'<g stroke="{accent}" stroke-width="1.65" {base}>{p_part}</g>'
+            f'<g stroke="{text}" stroke-width="1.25" opacity="0.90" {base}>{f_part}</g>'
+            f'<g stroke="{sec}" stroke-width="1.8" {base}>{a_part}</g>'
+            f'</g>'
+        )
+
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="128" height="128" viewBox="0 0 64 64">{body}</svg>\n'
+    )
+
+
 def render_app_plate(look, palette, inner_svg="", color=None, embedded_href=None, uid="app"):
     """Render an application icon inside the chosen look's plate."""
     accent = color or palette["accent"]

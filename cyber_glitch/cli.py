@@ -66,6 +66,13 @@ def set_qt_icon_theme(name):
     tmp.replace(QTENGINE_CONFIG)
 
 
+def _bump_icons_revision(tag):
+    OMARCHY_ICONS_REV.parent.mkdir(parents=True, exist_ok=True)
+    # Write in-place (preserving inode) so Quickshell's WatchedFile inotify watcher keeps firing.
+    with open(OMARCHY_ICONS_REV, "w", encoding="utf-8") as f:
+        f.write(f"{tag}-{int(time.time() * 1000)}\n")
+
+
 def sync_omarchy_dock_icons(theme_name):
     if not owns(theme_name):
         return
@@ -83,9 +90,7 @@ def sync_omarchy_dock_icons(theme_name):
     m_tmp = OMARCHY_MANIFEST.with_name(OMARCHY_MANIFEST.name + ".tmp")
     m_tmp.write_text("\n".join(sorted(synced)) + ("\n" if synced else ""))
     m_tmp.replace(OMARCHY_MANIFEST)
-    rev_tmp = OMARCHY_ICONS_REV.with_name(OMARCHY_ICONS_REV.name + ".tmp")
-    rev_tmp.write_text(f"{theme_name}-{int(time.time() * 1000)}\n")
-    rev_tmp.replace(OMARCHY_ICONS_REV)
+    _bump_icons_revision(theme_name)
 
 
 def clear_omarchy_dock_icons():
@@ -106,10 +111,7 @@ def clear_omarchy_dock_icons():
         OMARCHY_MANIFEST.unlink()
     except OSError:
         pass
-    OMARCHY_ICONS_REV.parent.mkdir(parents=True, exist_ok=True)
-    rev_tmp = OMARCHY_ICONS_REV.with_name(OMARCHY_ICONS_REV.name + ".tmp")
-    rev_tmp.write_text(f"cleared-{int(time.time() * 1000)}\n")
-    rev_tmp.replace(OMARCHY_ICONS_REV)
+    _bump_icons_revision("cleared")
 
 
 def set_icon_theme(name):
