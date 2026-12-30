@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from . import build, catalog, looks, palette as pal
@@ -12,7 +13,11 @@ from . import build, catalog, looks, palette as pal
 HOME = Path.home()
 DATA = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share"))
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
+STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state"))
 ICONS = DATA / "icons"
+OMARCHY_ICONS = STATE / "omarchy/current/icons"
+OMARCHY_ICONS_REV = STATE / "omarchy/current/icons.revision"
+QTENGINE_CONFIG = CONFIG / "qtengine/config.json"
 SETTINGS_FILE = CONFIG / "cyber-glitch-icons" / "settings.json"
 HOOK_FILE = CONFIG / "omarchy/hooks/theme-set.d/50-cyber-glitch-icons"
 HOOK_MARK = "# Installed by cyber-glitch-icons follow on"
@@ -43,9 +48,45 @@ def current_icon_theme():
     return r.stdout.strip().strip("'") or None if r.returncode == 0 else None
 
 
+def set_qt_icon_theme(name):
+    data = {"theme": {}, "misc": {}}
+    src = QTENGINE_CONFIG if QTENGINE_CONFIG.is_file() else Path("/usr/share/omarchy/config/qtengine/config.json")
+    if src.is_file():
+        try:
+            loaded = json.loads(src.read_text())
+            if isinstance(loaded, dict):
+                data = loaded
+        except (OSError, ValueError):
+            pass
+    data.setdefault("theme", {})["iconTheme"] = name
+    QTENGINE_CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    tmp = QTENGINE_CONFIG.with_name(QTENGINE_CONFIG.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2) + "\n")
+    tmp.replace(QTENGINE_CONFIG)
+
+
+def sync_omarchy_dock_icons(theme_name):
+    if not owns(theme_name):
+        return
+    src_dir = ICONS / theme_name / "scalable/apps"
+    if not src_dir.is_dir():
+        return
+    OMARCHY_ICONS.mkdir(parents=True, exist_ok=True)
+    for svg_file in src_dir.glob("*.svg"):
+        dest = OMARCHY_ICONS / svg_file.name
+        tmp = dest.with_name(dest.name + ".tmp")
+        shutil.copyfile(svg_file, tmp)
+        tmp.replace(dest)
+    rev_tmp = OMARCHY_ICONS_REV.with_name(OMARCHY_ICONS_REV.name + ".tmp")
+    rev_tmp.write_text(f"{theme_name}-{int(time.time() * 1000)}\n")
+    rev_tmp.replace(OMARCHY_ICONS_REV)
+
+
 def set_icon_theme(name):
     if shutil.which("gsettings"):
         subprocess.run(["gsettings", "set", GSCHEMA, "icon-theme", name], check=False)
+    set_qt_icon_theme(name)
+    sync_omarchy_dock_icons(name)
     for version in ("gtk-3.0", "gtk-4.0"):
         ini = CONFIG / version / "settings.ini"
         if not ini.is_file():
@@ -186,12 +227,18 @@ def main(argv=None):
     elif args.cmd == "refresh":
         p = resolve_palette(args.palette)
         counts = build.build(p, ICONS)
+        active_look = settings().get("look")
+        if active_look in build.THEMES:
+            set_icon_theme(build.theme_dir(active_look))
         if not args.quiet:
             names = ", ".join(f"{build.THEMES[k][1]} ({v})" for k, v in counts.items())
             print(f"Refreshed {names} in {p['name']} colours")
     elif args.cmd == "apps":
         p = resolve_palette(args.palette)
         counts = build.rebuild_apps_only(p, ICONS)
+        active_look = settings().get("look")
+        if active_look in build.THEMES:
+            sync_omarchy_dock_icons(build.theme_dir(active_look))
         if not args.quiet:
             print(f"Regenerated app icons: {counts}")
     elif args.cmd == "look":
