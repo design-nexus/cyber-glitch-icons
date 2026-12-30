@@ -6,7 +6,9 @@ Every icon is rendered on a 128x128 canvas and adapts live to the active Omarchy
 from .glyphs import BRAND, G, LANG, label, text_width
 from .palette import colour, mix
 
-LOOKS = ["terminal", "hud", "wire", "glass"]
+LOOKS = ["terminal", "hud", "wire", "glass", "blueprint", "reticle", "pcb", "scope", "stencil", "cad"]
+WIRE_LOOKS = ("wire", "blueprint", "reticle", "pcb", "scope", "stencil", "cad")
+GREY_LOOKS = ("reticle", "stencil")
 SCALABLE = 96
 
 
@@ -81,8 +83,66 @@ def _plate(look, palette, primary=None, uid="cg", is_app=False):
     light = palette["light"]
     border = mix(bg, text, 0.22) if light else mix(bg, accent, 0.30)
 
-    if look == "wire":
+    if look == "wire" or look == "cad":
         return "", "", accent, 0.0
+
+    if look == "blueprint":
+        muted = mix(bg, text, 0.35)
+        body = (
+            f'<g fill="none" stroke="{muted}" stroke-width="1.8" stroke-linecap="square" opacity="0.45">'
+            f'<path d="M4 12V4h8M116 4h8v8M4 116v8h8M116 124h8v-8"/>'
+            f'<line x1="64" y1="2" x2="64" y2="8"/><line x1="64" y1="120" x2="64" y2="126"/>'
+            f'</g>'
+        )
+        return "", body, accent, 0.0
+
+    if look == "reticle":
+        body = (
+            f'<g fill="none" stroke="{accent}" stroke-width="2.2" stroke-linecap="square" opacity="0.72">'
+            f'<path d="M4 20V4h16M108 4h16v16M4 108v16h16M108 124h16v-16"/>'
+            f'</g>'
+            f'<circle cx="118" cy="10" r="2.2" fill="{sec}"/>'
+        )
+        return "", body, mix(bg, text, 0.48), 0.0
+
+    if look == "pcb":
+        muted = mix(bg, text, 0.42)
+        panel_bg = mix(bg, "#ffffff", 0.45) if light else mix(bg, "#000000", 0.25)
+        body = (
+            f'<polygon points="24,6 104,6 122,24 122,104 104,122 24,122 6,104 6,24" '
+            f'fill="{panel_bg}" fill-opacity="0.78" stroke="{muted}" stroke-width="1.8" stroke-opacity="0.48"/>'
+            f'<g stroke="{muted}" stroke-width="1.1" opacity="0.22">'
+            f'<line x1="6" y1="64" x2="122" y2="64"/><line x1="64" y1="6" x2="64" y2="122"/>'
+            f'</g>'
+            f'<g fill="{bg}" stroke="{accent}" stroke-width="2.0">'
+            f'<circle cx="24" cy="6" r="2.8"/><circle cx="104" cy="6" r="2.8"/>'
+            f'<circle cx="104" cy="122" r="2.8"/><circle cx="24" cy="122" r="2.8"/>'
+            f'</g>'
+        )
+        return "", body, accent, 0.0
+
+    if look == "scope":
+        screen_bg = mix(bg, text, 0.08) if light else mix(bg, "#000000", 0.72)
+        body = (
+            f'<polygon points="18,8 110,8 120,18 120,110 110,120 18,120 8,110 8,18" '
+            f'fill="{screen_bg}" stroke="{accent}" stroke-width="1.8" stroke-opacity="0.34"/>'
+            f'<g stroke="{accent}" stroke-width="1.0" opacity="0.14">'
+            f'<line x1="8" y1="40" x2="120" y2="40"/><line x1="8" y1="64" x2="120" y2="64"/><line x1="8" y1="88" x2="120" y2="88"/>'
+            f'<line x1="40" y1="8" x2="40" y2="120"/><line x1="64" y1="8" x2="64" y2="120"/><line x1="88" y1="8" x2="88" y2="120"/>'
+            f'</g>'
+        )
+        return "", body, accent, 0.0
+
+    if look == "stencil":
+        muted = mix(bg, text, 0.55)
+        body = (
+            f'<g fill="none" stroke-width="2.1" stroke-linecap="square">'
+            f'<line x1="10" y1="8" x2="98" y2="8" stroke="{muted}" opacity="0.55"/>'
+            f'<line x1="108" y1="8" x2="118" y2="8" stroke="{sec}"/>'
+            f'<line x1="10" y1="120" x2="118" y2="120" stroke="{muted}" opacity="0.55"/>'
+            f'</g>'
+        )
+        return "", body, mix(bg, text, 0.48), 0.0
 
     if look == "terminal":
         tile_bg = mix(bg, "#ffffff", 0.55) if light else mix(bg, "#000000", 0.35)
@@ -127,44 +187,94 @@ def _plate(look, palette, primary=None, uid="cg", is_app=False):
     return defs, body, text if not is_app else text, 0.0
 
 
+def _app_scale_and_pad(look):
+    if look in ("blueprint", "reticle", "cad"):
+        return 4.25, 10
+    if look == "stencil":
+        return 3.95, 12
+    if look in ("pcb", "scope"):
+        return 3.65, 16
+    if look == "wire":
+        return 3.6, 14
+    return 2.85, 22
+
+
 def render_app_plate(look, palette, inner_svg="", color=None, embedded_href=None, uid="app"):
     """Render an application icon inside the chosen look's plate."""
     accent = color or palette["accent"]
     sec = _secondary(palette)
     text = palette["text"]
+    bg = palette["bg"]
+    wire_grey = mix(bg, text, 0.48)
     defs, body, _, y_off = _plate(look, palette, primary=accent, uid=uid, is_app=True)
+    scale, pad = _app_scale_and_pad(look)
     if embedded_href:
-        pad = 22 if look != "wire" else 14
         span = 128 - pad * 2
         y = pad + (3 if look == "terminal" else 0)
         body += f'<image x="{pad}" y="{y}" width="{span}" height="{span}" preserveAspectRatio="xMidYMid meet" href="{embedded_href}"/>'
     elif inner_svg:
-        scale = 3.6 if look == "wire" else 2.85
         gx = (128 - 24 * scale) / 2
         gy = (128 - 24 * scale) / 2 + y_off
-        primary_col = accent if look in ("terminal", "hud", "wire") else text
-        secondary_col = text if look == "terminal" else (sec if look in ("hud", "wire") else accent)
-        content = inner_svg.replace("{C1}", primary_col).replace("{C2}", secondary_col).replace("{BG}", palette["bg"])
-        body += placed(content, gx, gy, scale)
+        if look in GREY_LOOKS:
+            primary_col, secondary_col = wire_grey, sec
+        elif look in ("terminal",):
+            primary_col, secondary_col = accent, text
+        elif look in ("hud", "wire", "blueprint", "pcb", "scope", "cad"):
+            primary_col, secondary_col = accent, sec
+        else:
+            primary_col, secondary_col = text, accent
+        content = inner_svg.replace("{C1}", primary_col).replace("{C2}", secondary_col).replace("{BG}", bg)
+        if look == "cad":
+            ghost = inner_svg.replace("{C1}", sec).replace("{C2}", sec).replace("{BG}", "none")
+            body += placed(f'<g transform="translate(1.3 1.3)" opacity="0.36">{ghost}</g>{content}', gx, gy, scale)
+        elif look == "scope":
+            glow = inner_svg.replace("{C1}", primary_col).replace("{C2}", secondary_col).replace("{BG}", "none").replace('stroke-width="1.6"', 'stroke-width="2.8"').replace('stroke-width="1.5"', 'stroke-width="2.6"')
+            body += placed(f'<g opacity="0.26">{glow}</g>{content}', gx, gy, scale)
+        elif look == "stencil":
+            body += placed(f'<g stroke-dasharray="5 1.1">{content}</g>', gx, gy, scale)
+        else:
+            body += placed(content, gx, gy, scale)
     return svg(body, defs)
+
+
+def _folder_scale(look):
+    if look in ("blueprint", "reticle", "cad"):
+        return 4.15
+    if look == "stencil":
+        return 3.85
+    if look in ("pcb", "scope"):
+        return 3.55
+    if look == "wire":
+        return 3.55
+    return 2.75
 
 
 def _render_folder(look, spec, palette, size):
     col = spec_colour(spec, palette)
     text = palette["text"]
     sec = _secondary(palette)
-    sw = _w(3.6 if look == "wire" else 3.2, size, 1.35)
+    bg = palette["bg"]
+    wire_grey = mix(bg, text, 0.48)
+    stroke_col = wire_grey if look in GREY_LOOKS else col
+    sw = _w(3.6 if look in WIRE_LOOKS else 3.2, size, 1.35)
     uid = f"f-{abs(hash(str(spec))) % 99999}"
     defs, body, _, y_off = _plate(look, palette, primary=col, uid=uid)
-    scale = 3.55 if look == "wire" else 2.75
+    scale = _folder_scale(look)
     fx = (128 - 24 * scale) / 2
     fy = (128 - 24 * scale) / 2 + y_off
     folder_d = "M3 7.5a1 1 0 011-1h5l2 2h9a1 1 0 011 1V19a1 1 0 01-1 1H4a1 1 0 01-1-1V7.5z"
-    fill_attr = f'fill="{col}" fill-opacity="0.14"' if look == "glass" else 'fill="none"'
-    inner = f'<path d="{folder_d}" {fill_attr} stroke="{col}" stroke-width="{sw / scale:.3f}" stroke-linejoin="round"/>'
+    fill_attr = f'fill="{col}" fill-opacity="0.14"' if look == "glass" else (f'fill="{col}" fill-opacity="0.09"' if look == "blueprint" else 'fill="none"')
+    dash_attr = ' stroke-dasharray="5 1.1"' if look == "stencil" else ""
+    base_path = f'<path d="{folder_d}" {fill_attr} stroke="{stroke_col}" stroke-width="{sw / scale:.3f}" stroke-linejoin="round"{dash_attr}/>'
+    inner = ""
+    if look == "cad":
+        inner += f'<g transform="translate(1.2 1.2)" opacity="0.36"><path d="{folder_d}" fill="none" stroke="{sec}" stroke-width="{sw / scale:.3f}" stroke-linejoin="round"/></g>'
+    elif look == "scope":
+        inner += f'<g opacity="0.26"><path d="{folder_d}" fill="none" stroke="{stroke_col}" stroke-width="{(sw * 2.0) / scale:.3f}" stroke-linejoin="round"/></g>'
+    inner += base_path
     m = spec.get("mark")
     if m and _px(size) >= 22:
-        mark_col = text if not palette["light"] else col
+        mark_col = sec if look in GREY_LOOKS else (text if not palette["light"] else col)
         inner += mark(m, palette, 7.6, 10.2, 0.36, sw, mark_col if not m.startswith("brand:") else sec, on_light=palette["light"])
     body += placed(inner, fx, fy, scale)
     return svg(body, defs)
@@ -173,11 +283,15 @@ def _render_folder(look, spec, palette, size):
 def _render_file(look, spec, palette, size):
     col = spec_colour(spec, palette)
     text = palette["text"]
-    sw = _w(3.5 if look == "wire" else 3.0, size, 1.25)
+    sec = _secondary(palette)
+    bg = palette["bg"]
+    wire_grey = mix(bg, text, 0.48)
+    stroke_col = wire_grey if look in GREY_LOOKS else col
+    sw = _w(3.5 if look in WIRE_LOOKS else 3.0, size, 1.25)
     uid = f"d-{abs(hash(str(spec))) % 99999}"
     defs, body, _, y_off = _plate(look, palette, primary=col, uid=uid)
     px = _px(size)
-    if look == "wire":
+    if look in WIRE_LOOKS:
         page = "M28 16h44l28 28v68H28V16z"
         fold = "M72 16v28h28"
         ty = 86
@@ -187,10 +301,15 @@ def _render_file(look, spec, palette, size):
         fold = "M72 22v22h22"
         ty = 82 + y_off
         fs = 21
-    body += f'<g transform="translate(0 {y_off if look != "wire" else 0:g})">'
-    fill_attr = f'fill="{col}" fill-opacity="0.14"' if look == "glass" else 'fill="none"'
-    body += f'<path d="{page}" {fill_attr} stroke="{col}" stroke-width="{sw:.2f}" stroke-linejoin="round"/>'
-    body += f'<path d="{fold}" fill="none" stroke="{col}" stroke-width="{sw:.2f}" stroke-linejoin="round"/>'
+    body += f'<g transform="translate(0 {y_off if look not in WIRE_LOOKS else 0:g})">'
+    fill_attr = f'fill="{col}" fill-opacity="0.14"' if look == "glass" else (f'fill="{col}" fill-opacity="0.09"' if look == "blueprint" else 'fill="none"')
+    dash_attr = ' stroke-dasharray="10 2.5"' if look == "stencil" else ""
+    if look == "cad":
+        body += f'<g transform="translate(5.5 5.5)" opacity="0.36"><path d="{page}" fill="none" stroke="{sec}" stroke-width="{sw:.2f}" stroke-linejoin="round"/><path d="{fold}" fill="none" stroke="{sec}" stroke-width="{sw:.2f}" stroke-linejoin="round"/></g>'
+    elif look == "scope":
+        body += f'<g opacity="0.26"><path d="{page}" fill="none" stroke="{stroke_col}" stroke-width="{sw * 2.0:.2f}" stroke-linejoin="round"/><path d="{fold}" fill="none" stroke="{stroke_col}" stroke-width="{sw * 2.0:.2f}" stroke-linejoin="round"/></g>'
+    body += f'<path d="{page}" {fill_attr} stroke="{stroke_col}" stroke-width="{sw:.2f}" stroke-linejoin="round"{dash_attr}/>'
+    body += f'<path d="{fold}" fill="none" stroke="{stroke_col}" stroke-width="{sw:.2f}" stroke-linejoin="round"/>'
     body += '</g>'
     lbl = (spec.get("label") or "").upper()[:4]
     m = spec.get("mark")
@@ -200,26 +319,34 @@ def _render_file(look, spec, palette, size):
                 lbl = f">{lbl}"
             body += (
                 f'<text x="64" y="{ty:.1f}" text-anchor="middle" font-family="JetBrains Mono,monospace" '
-                f'font-size="{fs}" font-weight="800" fill="{text if look == "glass" else col}">{lbl}</text>'
+                f'font-size="{fs}" font-weight="800" fill="{sec if look in GREY_LOOKS else (text if look == "glass" else col)}">{lbl}</text>'
             )
         elif m:
-            ms = 1.9 if look == "wire" else 1.45
+            ms = 1.9 if look in WIRE_LOOKS else 1.45
             mx = (128 - 24 * ms) / 2
             my = 58 + y_off
-            body += mark(m, palette, mx, my, ms, sw, col if not palette["light"] else text, on_light=palette["light"])
+            body += mark(m, palette, mx, my, ms, sw, sec if look in GREY_LOOKS else (col if not palette["light"] else text), on_light=palette["light"])
     return svg(body, defs)
 
 
 def _render_symbol(look, spec, palette, size):
     col = spec_colour(spec, palette)
-    sw = _w(3.6 if look == "wire" else 3.2, size, 1.35)
+    text = palette["text"]
+    sec = _secondary(palette)
+    bg = palette["bg"]
+    stroke_col = mix(bg, text, 0.48) if look in GREY_LOOKS else col
+    sw = _w(3.6 if look in WIRE_LOOKS else 3.2, size, 1.35)
     uid = f"s-{abs(hash(str(spec))) % 99999}"
     defs, body, _, y_off = _plate(look, palette, primary=col, uid=uid)
     m = spec.get("mark") or spec.get("glyph") or "file"
-    scale = 3.2 if look == "wire" else 2.55
+    scale = 3.55 if look in ("blueprint", "reticle", "cad") else (3.2 if look in WIRE_LOOKS else 2.55)
     gx = (128 - 24 * scale) / 2
     gy = (128 - 24 * scale) / 2 + y_off
-    body += mark(m, palette, gx, gy, scale, sw, col, on_light=palette["light"])
+    if look == "cad":
+        body += mark(m, palette, gx + 5.5, gy + 5.5, scale, sw, sec, on_light=palette["light"]).replace('<g ', '<g opacity="0.36" ', 1)
+    elif look == "scope":
+        body += mark(m, palette, gx, gy, scale, sw * 2.0, stroke_col, on_light=palette["light"]).replace('<g ', '<g opacity="0.26" ', 1)
+    body += mark(m, palette, gx, gy, scale, sw, stroke_col, on_light=palette["light"])
     return svg(body, defs)
 
 

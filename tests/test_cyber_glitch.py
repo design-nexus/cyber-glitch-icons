@@ -46,7 +46,7 @@ class CyberGlitchIconsTest(unittest.TestCase):
                 "data:image/png;base64," in custom_svg or "data:image/svg+xml;base64," in custom_svg
             )
 
-    def test_build_creates_all_four_themes(self):
+    def test_build_creates_all_themes(self):
         with tempfile.TemporaryDirectory() as td:
             out = Path(td)
             counts = build.build(palette.NYX_DARK, out, include_apps=False)

@@ -15,6 +15,12 @@ THEMES = {
     "hud": ("Cyber-Glitch-HUD", "Cyber Glitch HUD"),
     "wire": ("Cyber-Glitch-Wire", "Cyber Glitch Wire"),
     "glass": ("Cyber-Glitch-Glass", "Cyber Glitch Glass"),
+    "blueprint": ("Cyber-Glitch-Blueprint", "Cyber Glitch Blueprint"),
+    "reticle": ("Cyber-Glitch-Reticle", "Cyber Glitch Reticle"),
+    "pcb": ("Cyber-Glitch-PCB", "Cyber Glitch PCB"),
+    "scope": ("Cyber-Glitch-Scope", "Cyber Glitch Scope"),
+    "stencil": ("Cyber-Glitch-Stencil", "Cyber Glitch Stencil"),
+    "cad": ("Cyber-Glitch-CAD", "Cyber Glitch CAD"),
 }
 SYMBOLIC_LOOK = "terminal"
 FIXED = [16, 22, 24, 32, 48]
