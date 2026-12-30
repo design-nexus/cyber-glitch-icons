@@ -167,6 +167,7 @@ def use_look(look):
     if cur and not owns(cur) and "previous" not in data:
         data["previous"] = cur
     data["look"] = look
+    data["last_look"] = look
     save_settings(data)
     set_icon_theme(build.theme_dir(look))
 
