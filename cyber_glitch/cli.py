@@ -17,6 +17,7 @@ STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state"))
 ICONS = DATA / "icons"
 OMARCHY_ICONS = STATE / "omarchy/current/icons"
 OMARCHY_ICONS_REV = STATE / "omarchy/current/icons.revision"
+OMARCHY_MANIFEST = STATE / "omarchy/current/.cyber-glitch-icons.manifest"
 QTENGINE_CONFIG = CONFIG / "qtengine/config.json"
 SETTINGS_FILE = CONFIG / "cyber-glitch-icons" / "settings.json"
 HOOK_FILE = CONFIG / "omarchy/hooks/theme-set.d/50-cyber-glitch-icons"
@@ -72,13 +73,42 @@ def sync_omarchy_dock_icons(theme_name):
     if not src_dir.is_dir():
         return
     OMARCHY_ICONS.mkdir(parents=True, exist_ok=True)
+    synced = []
     for svg_file in src_dir.glob("*.svg"):
         dest = OMARCHY_ICONS / svg_file.name
         tmp = dest.with_name(dest.name + ".tmp")
         shutil.copyfile(svg_file, tmp)
         tmp.replace(dest)
+        synced.append(svg_file.name)
+    m_tmp = OMARCHY_MANIFEST.with_name(OMARCHY_MANIFEST.name + ".tmp")
+    m_tmp.write_text("\n".join(sorted(synced)) + ("\n" if synced else ""))
+    m_tmp.replace(OMARCHY_MANIFEST)
     rev_tmp = OMARCHY_ICONS_REV.with_name(OMARCHY_ICONS_REV.name + ".tmp")
     rev_tmp.write_text(f"{theme_name}-{int(time.time() * 1000)}\n")
+    rev_tmp.replace(OMARCHY_ICONS_REV)
+
+
+def clear_omarchy_dock_icons():
+    if not OMARCHY_MANIFEST.is_file():
+        return
+    try:
+        names = [line.strip() for line in OMARCHY_MANIFEST.read_text().splitlines() if line.strip()]
+    except OSError:
+        names = []
+    for name in names:
+        p = OMARCHY_ICONS / name
+        if p.exists() or p.is_symlink():
+            try:
+                p.unlink()
+            except OSError:
+                pass
+    try:
+        OMARCHY_MANIFEST.unlink()
+    except OSError:
+        pass
+    OMARCHY_ICONS_REV.parent.mkdir(parents=True, exist_ok=True)
+    rev_tmp = OMARCHY_ICONS_REV.with_name(OMARCHY_ICONS_REV.name + ".tmp")
+    rev_tmp.write_text(f"cleared-{int(time.time() * 1000)}\n")
     rev_tmp.replace(OMARCHY_ICONS_REV)
 
 
@@ -250,6 +280,7 @@ def main(argv=None):
             data.pop("look", None)
             save_settings(data)
             follow(False, exe)
+            clear_omarchy_dock_icons()
             target = prev if (prev and not owns(prev)) else "Adwaita"
             set_icon_theme(target)
         else:
